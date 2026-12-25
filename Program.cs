@@ -1,6 +1,7 @@
 ﻿using Silk.NET.Maths;
 using Silk.NET.OpenGL;
 using Silk.NET.Windowing;
+using System.Reflection;
 
 namespace CatGame
 {
@@ -8,6 +9,9 @@ namespace CatGame
     {
         private static IWindow glWindow = null!;
         private static GL Gl = null!;
+
+        private static uint program;
+
 
         static void Main(string[] args)
         {
@@ -30,6 +34,8 @@ namespace CatGame
             Gl = glWindow.CreateOpenGL();
             Gl.ClearColor(0.5f, 0.75f, 0.95f, 1.0f);
 
+            SetUpGlProgramAndShaders();
+
             glWindow.FramebufferResize += s =>
             {
                 Gl.Viewport(s);
@@ -42,7 +48,64 @@ namespace CatGame
 
         private static void GlWindow_Closing()
         {
+            Gl.DeleteProgram(program);
             Gl.Dispose();
+        }
+
+        private static string GetEmbeddedResourceString(string resourceName)
+        {
+            var resourceFullName = Assembly.GetExecutingAssembly().GetName().Name + "." + resourceName;
+            using(var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceFullName))
+            using (StreamReader srResStream = new StreamReader(resStream!))
+            {
+                var text = srResStream.ReadToEnd();
+                return text;
+            }
+        }
+
+        private static void SetUpGlProgramAndShaders()
+        {
+            uint vshader = Gl.CreateShader(ShaderType.VertexShader);
+            uint fshader = Gl.CreateShader(ShaderType.FragmentShader);
+
+            var vertexShaderSource = GetEmbeddedResourceString("Shaders.VertexShader.vert");
+            Gl.ShaderSource(vshader, vertexShaderSource);
+            Gl.CompileShader(vshader);
+
+            Gl.GetShader(vshader, ShaderParameterName.CompileStatus, out int vStatus);
+            if(vStatus != (int)GLEnum.True)
+            {
+                throw new Exception("Vertex shader failed to compile: " + Gl.GetShaderInfoLog(vshader));
+            }
+
+            var fragmentShaderSource = GetEmbeddedResourceString("Shaders.FragmentShader.frag");
+            Gl.ShaderSource(fshader, fragmentShaderSource);
+            Gl.CompileShader(fshader);
+
+            Gl.GetShader(fshader, ShaderParameterName.CompileStatus, out int fStatus);
+            if(fStatus != (int)GLEnum.True)
+            {
+                throw new Exception("Fragment shader failed to compile: " + Gl.GetShaderInfoLog(fshader));
+            }
+
+            program = Gl.CreateProgram();
+
+            Gl.AttachShader(program, vshader);
+            Gl.AttachShader(program, fshader);
+
+            Gl.LinkProgram(program);
+
+            Gl.DetachShader(program, vshader);
+            Gl.DetachShader(program, fshader);
+
+            Gl.DeleteShader(vshader);
+            Gl.DeleteShader(fshader);
+
+            Gl.GetProgram(program, GLEnum.LinkStatus, out int status);
+            if(status == 0)
+            {
+                throw new Exception("Error linking shader: " + Gl.GetProgramInfoLog(program));
+            }
         }
     }
 }
