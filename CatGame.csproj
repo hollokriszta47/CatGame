@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <PackageReference Include="Silk.NET" Version="2.23.0" />
+	<EmbeddedResource Include="Shaders\VertexShader.vert" />
+	<EmbeddedResource Include="Shaders\FragmentShader.frag" />
   </ItemGroup>
 
 </Project>
